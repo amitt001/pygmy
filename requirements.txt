@@ -26,7 +26,7 @@ charset-normalizer==3.5.3
     # via requests
 click==8.5.1
     # via flask
-django==5.2.19
+django==5.2.20
     # via
     #   -r requirements.in
     #   django-cors-headers
