@@ -23,9 +23,15 @@
                     <div>
                         <div style="display:inline">
                             <div style="display:inline; font-size: 20px;color: green">
-                                <script type="text/javascript">document.write(window.location.hostname)</script>/
+                                <span id="customHostPrefix"></span>/
                             </div>
                         </div>
+                        <script type="text/javascript">
+                            (function() {
+                                var el = document.getElementById('customHostPrefix');
+                                if (el) { el.textContent = window.location.hostname; }
+                            })();
+                        </script>
                         <div style="display:inline;" class="form-group" id="customFormParentDiv">
                             <input name="custom_url" id="customUrl" placeholder="Custom URL">
                         </div>

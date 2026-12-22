@@ -7,7 +7,7 @@ from pygmy.exception import URLNotFound, URLAuthFailed
 from pygmy.exception.error import LinkExpired, ShortURLUnavailable
 from pygmy.model import LinkManager, UserManager
 from pygmy.validator import LinkSchema, ValidationError
-from pygmy.utilities.urls import validate_url
+from pygmy.utilities.urls import validate_url, is_safe_redirect_url
 from pygmy.core.logger import log
 
 
@@ -32,7 +32,9 @@ class LongUrlApi(MethodView):
 
     @APITokenAuth.token_required(optional=True)
     def post(self):
-        payload = request.get_json()
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(dict(error='Expected a JSON object.')), 400
         try:
             data = self.schema.load(payload)
         except ValidationError as errors:
@@ -106,6 +108,8 @@ def resolve(code):
         else:
             long_url = resolve_short(
                 code.strip('+'), request=request, secret_key=secret_key)
+            if not is_safe_redirect_url(long_url):
+                return jsonify({'error': 'Invalid redirect URL'}), 400
             response = redirect(long_url, code=301)
     except LinkExpired:
         response = jsonify(dict(error="Link has expired")), 404

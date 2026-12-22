@@ -5,14 +5,18 @@
     <div class="item-detail-created-date">{{clickmeta.created_at}}</div>
     <div class="item-detail-title">{{clickmeta.long_url}}</div>
     <div>
-        <a href="{{clickmeta.long_url}}" target="_blank">{{clickmeta.long_url}}</a>
+        <a href="{{clickmeta.long_url}}" target="_blank" rel="noopener noreferrer">{{clickmeta.long_url}}</a>
     </div>
     <div>
-        <a href="{{clickmeta.short_code}}" target="_blank">
-            <script type="text/javascript">
-                document.write(window.location.hostname+'/{{clickmeta.short_code}}')
-            </script>
+        <a href="{{clickmeta.short_code}}" target="_blank" rel="noopener noreferrer">
+            <span id="shortLinkDisplay">/{{clickmeta.short_code}}</span>
         </a>
+        <script type="text/javascript">
+            (function() {
+                var el = document.getElementById('shortLinkDisplay');
+                if (el) { el.textContent = window.location.hostname + el.textContent; }
+            })();
+        </script>
     </div>
     <div>Total Hits: {{clickmeta.total_hits}}</div>
 </div>

@@ -138,6 +138,38 @@ class SecurityTests(unittest.TestCase):
     def test_unknown_hosts_are_rejected(self):
         self.assertEqual(Client().get('/', HTTP_HOST='untrusted.example').status_code, 400)
 
+    def test_api_security_headers_and_no_wildcard_cors(self):
+        client = app.test_client()
+        response = client.get('/favicon.ico', headers={'Origin': 'https://evil.example'})
+        self.assertEqual(response.headers.get('X-Content-Type-Options'), 'nosniff')
+        self.assertEqual(response.headers.get('X-Frame-Options'), 'DENY')
+        self.assertEqual(response.headers.get('Referrer-Policy'), 'no-referrer')
+        self.assertIsNone(response.headers.get('Access-Control-Allow-Origin'))
+
+    def test_validate_url_and_malformed_json_rejected(self):
+        from pygmy.utilities.urls import validate_url, is_safe_redirect_url
+        self.assertIs(validate_url('not-a-url'), False)
+        self.assertIs(validate_url('ftp://example.com/file'), False)
+        self.assertIs(validate_url('https://example.com/ok'), True)
+        self.assertIs(is_safe_redirect_url('https://example.com/ok'), True)
+        self.assertIs(is_safe_redirect_url('ftp://example.com/file'), False)
+        client = app.test_client()
+        with patch.dict(os.environ, PYGMY_DEMO_MODE='0'):
+            self.assertEqual(client.post('/api/shorten', json=['bad']).status_code, 400)
+            self.assertEqual(client.post('/api/login', json=['bad']).status_code, 400)
+            self.assertEqual(
+                client.post('/api/login', json={'email': 'missing@example.com', 'password': 'wrong'}).status_code,
+                401,
+            )
+
+    def test_ui_rejects_unsafe_redirect_and_bad_link_auth_json(self):
+        with patch('pygmy.views.pygmy_client_object') as api:
+            api.return_value.unshorten.return_value = {'long_url': 'ftp://example.com/file'}
+            with override_settings(PYGMY_DEMO_MODE=False):
+                self.assertEqual(Client().get('/abc').status_code, 400)
+        res = Client().post('/link/secret', data='not-json', content_type='application/json')
+        self.assertEqual(res.status_code, 400)
+
     def assertContains(self, response, text):
         self.assertIn(text, response.content.decode())
 

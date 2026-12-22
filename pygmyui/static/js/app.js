@@ -31,7 +31,7 @@ function validInput(input){
         var respText = "Invalid characters in input.";
         var checkButtonClass = "btn btn-sm btn-danger";
         var boxColor = 'red';
-        document.getElementById('availableStatus').innerHTML = respText;
+        document.getElementById('availableStatus').textContent = respText;
         document.getElementById('availableStatus').style.color = boxColor;
         document.getElementById('checkAvailable').className = checkButtonClass;
         return false;
@@ -44,7 +44,7 @@ function CheckLinkAvailability(){
     var customCodeInput = document.getElementById("customUrl");
     var customFormParentDiv = document.getElementById('customFormParentDiv');
     var customCode = customCodeInput.value.trim();
-    document.getElementById('availableStatus').innerHTML = '';
+    document.getElementById('availableStatus').textContent = '';
     if(validInput(customCode) && customCode) {
         $.ajax({
             type: "GET",
@@ -70,7 +70,7 @@ function CheckLinkAvailability(){
                     customFormParentDiv.className = 'form-group has-success';
                     var checkButtonClass = "btn btn-sm btn-success";
                 }
-                document.getElementById('availableStatus').innerHTML = respText;
+                document.getElementById('availableStatus').textContent = respText;
                 document.getElementById('availableStatus').style.color = boxColor;
                 document.getElementById('checkAvailable').className = checkButtonClass;
                 //customCode.className = ''

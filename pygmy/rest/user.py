@@ -15,6 +15,7 @@ class UserApi(MethodView):
 
     @APITokenAuth.token_required()
     def get(self, user_id=None):
+        user = None
         params = dict()
         if user_id is not None:
             user = UserManager().get(user_id)
@@ -31,7 +32,9 @@ class UserApi(MethodView):
     def post(self):
         # TODO: post should behave like upsert
         manager = UserManager()
-        payload = request.get_json()
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(dict(error='Expected a JSON object.')), 400
         try:
             data = self.schema.load(payload)
         except ValidationError as errors:
@@ -54,20 +57,25 @@ class Auth(MethodView):
     schema = UserSchema()
 
     def post(self):
-        params = request.get_json()
+        params = request.get_json(silent=True)
+        if not isinstance(params, dict):
+            return jsonify(dict(error='Expected a JSON object.')), 400
         email = params.get('email')
         password = params.get('password')
-        if not email:
+        if not email or not isinstance(email, str):
             return jsonify(dict(error="Missing email required.")), 400
-        if not password:
+        if not password or not isinstance(password, str):
             return jsonify(dict(error="Missing password required.")), 400
 
         user = UserManager().find(email=email)
-        if user is None:
-            return jsonify(dict(
-                error='No user found with email: {}'.format(email))), 404
-        if email != user.email or not bcrypt.verify(password, user.password):
-            return jsonify(dict(error="Invalid username or password.")), 400
+        if user is None or user.is_deleted or email != user.email:
+            return jsonify(dict(error="Invalid username or password.")), 401
+        try:
+            valid_password = bcrypt.verify(password, user.password)
+        except ValueError:
+            valid_password = False
+        if not valid_password:
+            return jsonify(dict(error="Invalid username or password.")), 401
         result = self.schema.dump(user)
         tokens = TokenAuth().create_token(identity=email)
         result.update(tokens)

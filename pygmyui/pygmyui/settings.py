@@ -30,7 +30,9 @@ DEBUG = os.environ.get('PYGMY_DEBUG') == '1'
 PYGMY_DEMO_MODE = os.environ.get('PYGMY_DEMO_MODE') == '1'
 SESSION_COOKIE_SECURE = os.environ.get('PYGMY_COOKIE_SECURE', '1') == '1'
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+CSRF_COOKIE_SAMESITE = 'Lax'
 SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
 X_FRAME_OPTIONS = 'DENY'
 CSRF_TRUSTED_ORIGINS = [v for v in os.environ.get('PYGMY_CSRF_ORIGINS', '').split(',') if v]
 # Enable only behind a trusted proxy that overwrites this header.

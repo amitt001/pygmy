@@ -21,7 +21,7 @@ table { table-layout: fixed; }
 {% for link in links %}
           <tr>
             <td>{{ link.long_url }}</td>
-            <td><a href="/{{ link.short_code }}" target="_blank">{{ link.short_url }}</a></td>
+            <td><a href="/{{ link.short_code }}" target="_blank" rel="noopener noreferrer">{{ link.short_url }}</a></td>
             <td>{{ link.created_at }}</td>
             <td>{{ link.secret_key|default:"--" }}</td>
             <td>{{ link.is_disabled }}</td>

@@ -1,6 +1,8 @@
 import json
+import re
 import string
 import operator
+from urllib.parse import urlparse
 
 from django.http import JsonResponse
 from django.shortcuts import render, redirect
@@ -18,6 +20,14 @@ MAX_SHORT_CODE_LEN = 8
 INVALID_CUSTOM_CODE_ERROR = ("Invalid value. Length should be <= 8 and should"
                              " be a valid alphabat, digit or a mix of both")
 VALID_INPUT_CHARS = string.ascii_letters + string.digits
+_SAFE_CODE_RE = re.compile(r'^[a-zA-Z0-9+]+$')
+
+
+def _is_safe_redirect_url(url):
+    if not isinstance(url, str) or not url or any(c in url for c in ('\r', '\n', '\x00')):
+        return False
+    parsed = urlparse(url)
+    return parsed.scheme.lower() in ('http', 'https') and bool(parsed.netloc)
 
 
 class URLForm(forms.Form):
@@ -105,6 +115,8 @@ def link_unshorten(request, code):
             return render(request, '404.html',
                           context=API_ERROR(e.args[0]), status=404)
         long_url = url_obj['long_url']
+        if not _is_safe_redirect_url(long_url):
+            return render(request, '400.html', status=400)
         if settings.PYGMY_DEMO_MODE:
             return render(request, 'pygmy/demo_link.html', {'long_url': long_url})
         return redirect(long_url, permanent=True)
@@ -147,11 +159,17 @@ def link_auth(request):
 
     if request.method == 'POST':
         pygmy_client = pygmy_client_object(settings, request)
-        data = json.loads(request.body.decode('utf-8'))
-        code = data['code']
-        secret_key = data['secret_key']
-        if not code or not secret_key:
-            return render(request, '400.html', status=400)
+        try:
+            data = json.loads(request.body.decode('utf-8'))
+        except (UnicodeDecodeError, ValueError):
+            return JsonResponse(dict(error='Invalid JSON payload.'), status=400)
+        if not isinstance(data, dict):
+            return JsonResponse(dict(error='Expected a JSON object.'), status=400)
+        code = data.get('code')
+        secret_key = data.get('secret_key')
+        if (not isinstance(code, str) or not _SAFE_CODE_RE.match(code)
+                or not isinstance(secret_key, str) or not secret_key):
+            return JsonResponse(dict(error='Invalid code or secret key.'), status=400)
         try:
             if code.startswith('+') or code.endswith('+'):
                 clickmeta = pygmy_client.link_stats(
@@ -159,13 +177,15 @@ def link_auth(request):
                 response = dict(clickmeta=clickmeta)
             else:
                 url_obj = pygmy_client.unshorten(code, secret=secret_key)
-                response = dict(long_url=url_obj['long_url'])
+                long_url = url_obj.get('long_url', '')
+                if not _is_safe_redirect_url(long_url):
+                    return JsonResponse(dict(error='Invalid destination URL.'), status=400)
+                response = dict(long_url=long_url, demo_mode=bool(settings.PYGMY_DEMO_MODE))
         except UnAuthorized:
             response = dict(error='Wrong secret key.')
         except ObjectNotFound as e:
             return render(
                 request, '404.html', context=API_ERROR(e.args[0]), status=404)
-        # return redirect(long_url, permanent=True)
         return JsonResponse(response)
 
 

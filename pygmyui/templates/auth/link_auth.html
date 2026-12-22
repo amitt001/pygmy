@@ -4,7 +4,9 @@
 <script type="text/javascript">
 $(document).ready(function(){
     var secret_key = prompt("Protected Link. Please enter secret Key:");
-    var page_path = window.location.pathname + window.location.search
+    var page_path = window.location.pathname + window.location.search;
+    var params = new URLSearchParams(window.location.search);
+    var next_code = params.get('next') || '';
     if(secret_key != null) {
         $.ajax(
         {
@@ -13,16 +15,26 @@ $(document).ready(function(){
             dataType: 'json',
             headers: {'X-CSRFToken': '{{ csrf_token }}'},
             data: JSON.stringify({
-                code: window.location.search.split('=')[1],
+                code: next_code,
                 secret_key: secret_key,
                 }),
-            success: function(data, textStatus, jqXHR){
-            console.log(data)
+            success: function(data){
                 if(data.long_url){
-                    window.location.replace(data.long_url);
-                } else {
-                    window.location.replace(page_path);
+                    try {
+                        var parsed = new URL(data.long_url);
+                        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                            if (data.demo_mode) {
+                                var p = document.createElement('p');
+                                p.textContent = 'Destination: ' + data.long_url + ' (automatic redirects are disabled in demo mode).';
+                                document.body.appendChild(p);
+                                return;
+                            }
+                            window.location.replace(data.long_url);
+                            return;
+                        }
+                    } catch (e) {}
                 }
+                window.location.replace(page_path);
             }
         }
         )

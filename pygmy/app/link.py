@@ -1,3 +1,6 @@
+import hmac
+import os
+
 from pygmy.config import config
 from pygmy.core.hashdigest import HashDigest
 from pygmy.exception import URLNotFound, URLAuthFailed
@@ -71,7 +74,7 @@ def unshorten(short_url, secret_key=None,
     if url_manager.has_expired():
         raise LinkExpired
     if link.is_protected:
-        if not secret_key or str(link.secret_key) != str(secret_key):
+        if not secret_key or not hmac.compare_digest(str(link.secret_key or ''), str(secret_key)):
             raise URLAuthFailed(short_url)
     if request:
         save_clickmeta(request, link)
@@ -93,7 +96,7 @@ def resolve_short(short_code, request=None, secret_key=None):
     if manager.has_expired() is True:
         raise LinkExpired('Link has expired')
     if link.is_protected:
-        if not secret_key or str(link.secret_key) != str(secret_key):
+        if not secret_key or not hmac.compare_digest(str(link.secret_key or ''), str(secret_key)):
             raise URLAuthFailed(short_code)
     # put stats
     if request:
@@ -145,8 +148,9 @@ def save_clickmeta(request, link):
     :return: ClickMeta
     """
     from pygmy.core.request_parser import parse_request, parse_header
-    pygmy_header_key = config.pygmy_internal['pygmy_header_key']
-    if request.headers.get('Pygmy-Header-Key') == pygmy_header_key:
+    pygmy_header_key = os.environ.get('PYGMY_HEADER_KEY') or config.pygmy_internal['pygmy_header_key']
+    provided_key = request.headers.get('Pygmy-Header-Key') or ''
+    if pygmy_header_key and hmac.compare_digest(provided_key, pygmy_header_key):
         data = parse_header(request)
     else:
         data = parse_request(request)
